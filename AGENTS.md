@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Feature architecture
+- Keep per-user Google Drive uploads, folder management, and connector-key use in server-only helpers; the browser may submit file bytes and display save status, but never receives connector credentials.
+- Keep Android bridge integration behind a browser-safe typed adapter; only implement APK methods/events documented by the v1.0.1 contract so web fallback remains reliable.

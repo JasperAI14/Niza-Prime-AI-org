@@ -29,6 +29,13 @@
       "when": 1791175561401,
       "tag": "0003_app_user_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793950015510,
+      "tag": "0004_complete_niza_features_schema",
+      "breakpoints": true
     }
   ]
 }

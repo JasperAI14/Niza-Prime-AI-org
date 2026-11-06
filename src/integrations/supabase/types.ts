@@ -44,31 +44,82 @@ export type Database = {
           connection_key_ciphertext: string
           connector_id: string
           created_at: string
+          docs_folder_id: string | null
           folder_id: string | null
           id: string
+          images_folder_id: string | null
           reconnect_required: boolean
           updated_at: string
           user_id: string
+          videos_folder_id: string | null
         }
         Insert: {
           account_email?: string | null
           connection_key_ciphertext: string
           connector_id: string
           created_at?: string
+          docs_folder_id?: string | null
           folder_id?: string | null
           id?: string
+          images_folder_id?: string | null
           reconnect_required?: boolean
           updated_at?: string
           user_id: string
+          videos_folder_id?: string | null
         }
         Update: {
           account_email?: string | null
           connection_key_ciphertext?: string
           connector_id?: string
           created_at?: string
+          docs_folder_id?: string | null
           folder_id?: string | null
           id?: string
+          images_folder_id?: string | null
           reconnect_required?: boolean
+          updated_at?: string
+          user_id?: string
+          videos_folder_id?: string | null
+        }
+        Relationships: []
+      }
+      drive_saved_files: {
+        Row: {
+          created_at: string
+          drive_file_id: string | null
+          error_message: string | null
+          file_name: string
+          folder_kind: string
+          id: string
+          mime_type: string
+          save_key: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          drive_file_id?: string | null
+          error_message?: string | null
+          file_name: string
+          folder_kind: string
+          id?: string
+          mime_type: string
+          save_key: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          drive_file_id?: string | null
+          error_message?: string | null
+          file_name?: string
+          folder_kind?: string
+          id?: string
+          mime_type?: string
+          save_key?: string
+          status?: string
           updated_at?: string
           user_id?: string
         }
@@ -139,6 +190,7 @@ export type Database = {
       }
       messages: {
         Row: {
+          attachments: Json
           audio_url: string | null
           content: string
           created_at: string
@@ -155,6 +207,7 @@ export type Database = {
           watermarked: boolean
         }
         Insert: {
+          attachments?: Json
           audio_url?: string | null
           content?: string
           created_at?: string
@@ -171,6 +224,7 @@ export type Database = {
           watermarked?: boolean
         }
         Update: {
+          attachments?: Json
           audio_url?: string | null
           content?: string
           created_at?: string
@@ -295,6 +349,30 @@ export type Database = {
         }
         Relationships: []
       }
+      onboarding_events: {
+        Row: {
+          created_at: string
+          event_name: string
+          id: string
+          properties: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_name: string
+          id?: string
+          properties?: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_name?: string
+          id?: string
+          properties?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       payment_events: {
         Row: {
           amount_kobo: number | null
@@ -353,10 +431,12 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          discovery_source: string | null
           display_name: string | null
           email: string | null
           id: string
           language: string
+          onboarding_completed_at: string | null
           paystack_customer_code: string | null
           paystack_subscription_code: string | null
           plan: string
@@ -366,15 +446,19 @@ export type Database = {
           promo_used: boolean
           puter_linked_at: string | null
           puter_username: string | null
+          referral_code: string | null
+          referred_by: string | null
           username: string | null
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          discovery_source?: string | null
           display_name?: string | null
           email?: string | null
           id: string
           language?: string
+          onboarding_completed_at?: string | null
           paystack_customer_code?: string | null
           paystack_subscription_code?: string | null
           plan?: string
@@ -384,15 +468,19 @@ export type Database = {
           promo_used?: boolean
           puter_linked_at?: string | null
           puter_username?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           username?: string | null
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
+          discovery_source?: string | null
           display_name?: string | null
           email?: string | null
           id?: string
           language?: string
+          onboarding_completed_at?: string | null
           paystack_customer_code?: string | null
           paystack_subscription_code?: string | null
           plan?: string
@@ -402,9 +490,100 @@ export type Database = {
           promo_used?: boolean
           puter_linked_at?: string | null
           puter_username?: string | null
+          referral_code?: string | null
+          referred_by?: string | null
           username?: string | null
         }
         Relationships: []
+      }
+      promo_codes: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          image_limit: number | null
+          max_redemptions: number | null
+          per_user_limit: number
+          reward_days: number
+          starts_at: string | null
+          text_limit: number | null
+          unlock_chat: boolean
+          unlock_images: boolean
+          unlock_total: boolean
+          unlock_video: boolean
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          image_limit?: number | null
+          max_redemptions?: number | null
+          per_user_limit?: number
+          reward_days?: number
+          starts_at?: string | null
+          text_limit?: number | null
+          unlock_chat?: boolean
+          unlock_images?: boolean
+          unlock_total?: boolean
+          unlock_video?: boolean
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          image_limit?: number | null
+          max_redemptions?: number | null
+          per_user_limit?: number
+          reward_days?: number
+          starts_at?: string | null
+          text_limit?: number | null
+          unlock_chat?: boolean
+          unlock_images?: boolean
+          unlock_total?: boolean
+          unlock_video?: boolean
+        }
+        Relationships: []
+      }
+      promo_redemptions: {
+        Row: {
+          id: string
+          promo_code_id: string
+          redeemed_at: string
+          reward_expires_at: string | null
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          promo_code_id: string
+          redeemed_at?: string
+          reward_expires_at?: string | null
+          user_id: string
+        }
+        Update: {
+          id?: string
+          promo_code_id?: string
+          redeemed_at?: string
+          reward_expires_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promo_redemptions_promo_code_id_fkey"
+            columns: ["promo_code_id"]
+            isOneToOne: false
+            referencedRelation: "promo_codes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reviews: {
         Row: {
