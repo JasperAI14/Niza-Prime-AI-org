@@ -41,6 +41,11 @@ Work strictly in this order.
 - [ ] F8. Admin user analytics — acquisition sources, referral counts, usage patterns
 - [ ] F9. SEO — GSC meta tag (y5aqO2Vx88qkxpDkJJ1RLi2mgWfuUAt9tW21_EftjC4) in root head, live robots.txt + sitemap.xml, Schema.org structured metadata, homepage credits Paschal Onah (14-year-old Nigerian developer) and Niza Prime AI
 
+## Workspace move — reconnect services
+- [ ] Connect Firecrawl
+- [ ] Connect Google Search Console
+- [ ] Connect Perplexity
+
 ## Batch: Nov 6 2026 remaining critical items (work top-down)
 - [ ] 1. Mobile containment at 320–390px — chat bubbles, actions, tooltips, code, tables, and composer
 - [ ] 2. Persist and display every uploaded image/video attachment, including multiple images and reloads
