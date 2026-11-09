@@ -58,3 +58,11 @@ Work strictly in this order.
 - [ ] 9. Admin promo-code dashboard and redemption tracking
 - [ ] 10. Admin acquisition/usage analytics
 - [ ] 11. SEO verification, robots/sitemap, structured metadata, creator attribution
+
+## Batch: Nov 9 2026 — current repair request
+- [ ] 1. ConnectionRow Drive subfolder fields; root Google Search Console verification meta tag
+- [ ] 2. Mobile Google Drive full-page OAuth redirect with return completion
+- [ ] 3. AI Gateway router on every text message with full feature/routing knowledge; gateway-first chat; current facts and real photo requests routed to live search
+- [ ] 4. Authenticated Google Maps place/directions search with location cards
+- [ ] 5. Enforce 10 video edits per rolling 24 hours and show usage in the sidebar
+- [ ] 6. Persist/display every chat image attachment; wire Drive autosave and message long-press handling

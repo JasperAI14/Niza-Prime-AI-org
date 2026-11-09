@@ -712,6 +712,8 @@ export type Database = {
           text_count: number
           text_window_start: string
           user_id: string
+          video_edit_count: number
+          video_edit_window_start: string
         }
         Insert: {
           image_count?: number
@@ -719,6 +721,8 @@ export type Database = {
           text_count?: number
           text_window_start?: string
           user_id: string
+          video_edit_count?: number
+          video_edit_window_start?: string
         }
         Update: {
           image_count?: number
@@ -726,6 +730,8 @@ export type Database = {
           text_count?: number
           text_window_start?: string
           user_id?: string
+          video_edit_count?: number
+          video_edit_window_start?: string
         }
         Relationships: []
       }
@@ -788,6 +794,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_daily_video_edit: {
+        Args: never
+        Returns: {
+          allowed: boolean
+          edit_limit: number
+          reset_at: string
+          used: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

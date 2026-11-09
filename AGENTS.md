@@ -12,3 +12,4 @@
 ## Feature architecture
 - Keep per-user Google Drive uploads, folder management, and connector-key use in server-only helpers; the browser may submit file bytes and display save status, but never receives connector credentials.
 - Keep Android bridge integration behind a browser-safe typed adapter; only implement APK methods/events documented by the v1.0.1 contract so web fallback remains reliable.
+- Keep Google Maps place and directions requests in authenticated server functions, using bounded inputs and connector credentials; return only display-ready location data to chat cards.

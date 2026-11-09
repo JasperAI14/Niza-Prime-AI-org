@@ -36,6 +36,13 @@
       "when": 1793950015510,
       "tag": "0004_complete_niza_features_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794183817171,
+      "tag": "0005_add_daily_video_edit_quota",
+      "breakpoints": true
     }
   ]
 }
