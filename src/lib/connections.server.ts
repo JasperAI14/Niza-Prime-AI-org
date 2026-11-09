@@ -27,6 +27,9 @@ async function admin() {
 export type ConnectionRow = {
   connectionKey: string;
   folder_id: string | null;
+  docs_folder_id: string | null;
+  images_folder_id: string | null;
+  videos_folder_id: string | null;
   account_email: string | null;
   reconnect_required: boolean;
 };
@@ -35,7 +38,7 @@ export async function getConnection(userId: string, connectorId: string): Promis
   const db = await admin();
   const { data, error } = await db
     .from("app_user_connections")
-    .select("connection_key_ciphertext, folder_id, account_email, reconnect_required")
+    .select("connection_key_ciphertext, folder_id, docs_folder_id, images_folder_id, videos_folder_id, account_email, reconnect_required")
     .eq("user_id", userId)
     .eq("connector_id", connectorId)
     .maybeSingle();
@@ -44,6 +47,9 @@ export async function getConnection(userId: string, connectorId: string): Promis
   return {
     connectionKey: decryptConnectionKey(data.connection_key_ciphertext),
     folder_id: data.folder_id,
+    docs_folder_id: data.docs_folder_id,
+    images_folder_id: data.images_folder_id,
+    videos_folder_id: data.videos_folder_id,
     account_email: data.account_email,
     reconnect_required: data.reconnect_required,
   };
@@ -67,7 +73,14 @@ export async function saveConnection(userId: string, connectorId: string, connec
 export async function updateConnection(
   userId: string,
   connectorId: string,
-  patch: { folder_id?: string | null; account_email?: string | null; reconnect_required?: boolean },
+  patch: {
+    folder_id?: string | null;
+    docs_folder_id?: string | null;
+    images_folder_id?: string | null;
+    videos_folder_id?: string | null;
+    account_email?: string | null;
+    reconnect_required?: boolean;
+  },
 ) {
   const db = await admin();
   const { error } = await db
