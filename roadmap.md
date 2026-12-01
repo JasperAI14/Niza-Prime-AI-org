@@ -1,5 +1,19 @@
 # Niza Prime AI — Part A roadmap (updated workflow, Oct 4)
 
+## Current approved plan
+- [ ] A1. Complete storage provider change: Puter default and Dropbox App Folder optional; remove Google Drive code and references.
+- [ ] A2. Public metadata, creator attribution, structured data, robots.txt, and sitemap.xml.
+- [ ] A3. Lovable AI Gateway router using full route knowledge; chat generation Groq then Gemini; live image search distinct from original image creation.
+- [ ] A4. Code/Preview tabs, KaTeX, and safe message rendering.
+- [ ] A5. Durable multiple attachments, message pins, pinned-message view, and mobile long-press actions.
+- [ ] A6. Android v1.0.1 bridge, inbound share selection, and native FFmpeg with browser fallback.
+- [ ] A7. Confirmable natural-language video edits and a 10-edits-per-rolling-24-hours limit with sidebar usage.
+- [ ] A8. Authenticated Google Maps place/photo/directions cards using the linked connection.
+- [ ] A9. Persistent Puter and Dropbox sessions, per-user saves, and provider status/retry/disconnect.
+- [ ] A10. Onboarding, referral rewards, recurring credits, email workflows, admin analytics/promo tools, support-request view, memory/preferences, and chat archive controls.
+- [ ] A11. Image provider cascade and limits, profile caching, load/offline performance, and APK offline-chat support.
+- Note: This approved plan replaces the earlier Google Drive per-user storage items; existing user chat history remains separate from cloud-drive saves.
+
 Work strictly in this order.
 
 ## Earlier work (built; not verified signed-in)
