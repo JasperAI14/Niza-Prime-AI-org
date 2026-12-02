@@ -43,6 +43,13 @@
       "when": 1794183817171,
       "tag": "0005_add_daily_video_edit_quota",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796226908103,
+      "tag": "0006_user_cloud_saves_and_daily_image_quota",
+      "breakpoints": true
     }
   ]
 }

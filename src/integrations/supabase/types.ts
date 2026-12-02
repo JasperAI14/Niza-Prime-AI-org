@@ -22,6 +22,7 @@ export type Database = {
           paystack_plan_code: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           notes?: string | null
@@ -53,6 +54,7 @@ export type Database = {
           user_id: string
           videos_folder_id: string | null
         }
+        ComputedFields: never
         Insert: {
           account_email?: string | null
           connection_key_ciphertext: string
@@ -83,6 +85,55 @@ export type Database = {
         }
         Relationships: []
       }
+      cloud_saved_files: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          file_name: string
+          folder_kind: string
+          id: string
+          mime_type: string
+          provider: string
+          provider_file_id: string | null
+          save_key: string
+          status: string
+          updated_at: string
+          user_id: string
+          web_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          file_name: string
+          folder_kind: string
+          id?: string
+          mime_type: string
+          provider: string
+          provider_file_id?: string | null
+          save_key: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          web_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          file_name?: string
+          folder_kind?: string
+          id?: string
+          mime_type?: string
+          provider?: string
+          provider_file_id?: string | null
+          save_key?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          web_url?: string | null
+        }
+        Relationships: []
+      }
       drive_saved_files: {
         Row: {
           created_at: string
@@ -97,6 +148,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           drive_file_id?: string | null
@@ -129,7 +181,7 @@ export type Database = {
         Row: {
           app_version: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           device: string | null
           error_type: string
           feature: string | null
@@ -137,10 +189,11 @@ export type Database = {
           message: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           app_version?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           device?: string | null
           error_type?: string
           feature?: string | null
@@ -151,7 +204,7 @@ export type Database = {
         Update: {
           app_version?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           device?: string | null
           error_type?: string
           feature?: string | null
@@ -170,6 +223,7 @@ export type Database = {
           rating: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -190,7 +244,7 @@ export type Database = {
       }
       messages: {
         Row: {
-          attachments: Json
+          attachments: NonNullable<Json>
           audio_url: string | null
           content: string
           created_at: string
@@ -206,8 +260,9 @@ export type Database = {
           video_url: string | null
           watermarked: boolean
         }
+        ComputedFields: never
         Insert: {
-          attachments?: Json
+          attachments?: NonNullable<Json>
           audio_url?: string | null
           content?: string
           created_at?: string
@@ -224,7 +279,7 @@ export type Database = {
           watermarked?: boolean
         }
         Update: {
-          attachments?: Json
+          attachments?: NonNullable<Json>
           audio_url?: string | null
           content?: string
           created_at?: string
@@ -260,6 +315,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           audio_path: string
           created_at?: string
@@ -291,6 +347,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           body?: string
@@ -325,6 +382,7 @@ export type Database = {
           updated_by: string | null
           webhook_secret: string | null
         }
+        ComputedFields: never
         Insert: {
           app_id?: string | null
           app_secret?: string | null
@@ -354,21 +412,22 @@ export type Database = {
           created_at: string
           event_name: string
           id: string
-          properties: Json
+          properties: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_name: string
           id?: string
-          properties?: Json
+          properties?: NonNullable<Json>
           user_id: string
         }
         Update: {
           created_at?: string
           event_name?: string
           id?: string
-          properties?: Json
+          properties?: NonNullable<Json>
           user_id?: string
         }
         Relationships: []
@@ -383,6 +442,7 @@ export type Database = {
           reference: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_kobo?: number | null
           created_at?: string
@@ -411,6 +471,7 @@ export type Database = {
           thread_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -450,6 +511,7 @@ export type Database = {
           referred_by: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -515,6 +577,7 @@ export type Database = {
           unlock_total: boolean
           unlock_video: boolean
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -561,6 +624,7 @@ export type Database = {
           reward_expires_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           promo_code_id: string
@@ -600,6 +664,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_reply?: string | null
           ai_reply?: string | null
@@ -635,7 +700,7 @@ export type Database = {
           admin_reply: string | null
           archived: boolean
           created_at: string
-          diagnostics: Json
+          diagnostics: NonNullable<Json>
           id: string
           message: string
           screenshot_url: string | null
@@ -646,11 +711,12 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_reply?: string | null
           archived?: boolean
           created_at?: string
-          diagnostics?: Json
+          diagnostics?: NonNullable<Json>
           id?: string
           message: string
           screenshot_url?: string | null
@@ -665,7 +731,7 @@ export type Database = {
           admin_reply?: string | null
           archived?: boolean
           created_at?: string
-          diagnostics?: Json
+          diagnostics?: NonNullable<Json>
           id?: string
           message?: string
           screenshot_url?: string | null
@@ -687,6 +753,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -715,6 +782,7 @@ export type Database = {
           video_edit_count: number
           video_edit_window_start: string
         }
+        ComputedFields: never
         Insert: {
           image_count?: number
           image_window_start?: string
@@ -746,6 +814,7 @@ export type Database = {
           user_id: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -775,6 +844,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -794,8 +864,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_daily_image_credit: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          allowed: boolean
+          image_limit: number
+          reset_at: string
+          used: number
+        }[]
+      }
       claim_daily_video_edit: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           allowed: boolean
           edit_limit: number

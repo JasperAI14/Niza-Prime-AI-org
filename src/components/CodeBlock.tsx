@@ -3,6 +3,7 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { Check, Copy, Play, Maximize2, X, Code2 } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 const PREVIEWABLE = new Set(["html", "htm", "css", "svg", "javascript", "js", "jsx", "xml"]);
 
@@ -56,10 +57,10 @@ export function buildSrcDoc(code: string, lang: string): string {
 
 export function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const [copied, setCopied] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [view, setView] = useState<"code" | "preview">("code");
   const [full, setFull] = useState(false);
   const canPreview = isPreviewable(lang) && lang.toLowerCase() !== "jsx";
-  const srcDoc = useMemo(() => (preview || full ? buildSrcDoc(code, lang) : ""), [preview, full, code, lang]);
+  const srcDoc = useMemo(() => buildSrcDoc(code, lang), [code, lang]);
 
   async function copy() {
     try {
@@ -81,50 +82,72 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
             {lang || "code"}
           </span>
           {canPreview && (
-            <button
-              onClick={() => setPreview((p) => !p)}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
-            >
-              <Play className="h-3 w-3" /> {preview ? "Hide" : "Preview"}
-            </button>
+            <div className="flex items-center rounded-md border border-white/10 p-0.5">
+              <Button
+                type="button"
+                variant={view === "code" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setView("code")}
+                aria-pressed={view === "code"}
+                className="h-7 px-2 text-[11px]"
+              >
+                Code
+              </Button>
+              <Button
+                type="button"
+                variant={view === "preview" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setView("preview")}
+                aria-pressed={view === "preview"}
+                className="h-7 px-2 text-[11px]"
+              >
+                <Play className="h-3 w-3" /> Preview
+              </Button>
+            </div>
           )}
           {canPreview && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setFull(true)}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
               aria-label="Full screen preview"
+              title="Open full screen preview"
+              className="h-7 w-7 text-muted-foreground"
             >
               <Maximize2 className="h-3 w-3" />
-            </button>
+            </Button>
           )}
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={copy}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
             aria-label="Copy code"
+            title="Copy code"
+            className="h-7 px-2 text-[11px] text-muted-foreground"
           >
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             {copied ? "Copied" : "Copy"}
-          </button>
+          </Button>
         </div>
-        <div className="overflow-x-auto">
-          <SyntaxHighlighter
-            style={oneDark as any}
-            language={lang || "text"}
-            PreTag="div"
-            customStyle={{ margin: 0, borderRadius: 0, background: "transparent", fontSize: 13 }}
-          >
-            {code.replace(/\n$/, "")}
-          </SyntaxHighlighter>
-        </div>
-        {preview && (
-          <div className="border-t border-white/10">
-            <div className="px-3 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">Live preview</div>
-            <iframe
-              title="Code preview"
-              sandbox="allow-scripts"
-              srcDoc={srcDoc}
-              className="h-64 w-full border-0 bg-[#141414]"
-            />
+        {view === "preview" && canPreview ? (
+          <iframe
+            title="Code preview"
+            sandbox="allow-scripts"
+            srcDoc={srcDoc}
+            className="h-64 w-full border-0 bg-[#141414]"
+          />
+        ) : (
+          <div className="max-h-[28rem] overflow-auto">
+            <SyntaxHighlighter
+              style={oneDark as any}
+              language={lang || "text"}
+              PreTag="div"
+              customStyle={{ margin: 0, borderRadius: 0, background: "transparent", fontSize: 13 }}
+            >
+              {code.replace(/\n$/, "")}
+            </SyntaxHighlighter>
           </div>
         )}
       </div>
@@ -132,14 +155,17 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
       {full && (
         <div className="fixed inset-0 z-[60] flex flex-col bg-background" role="dialog" aria-modal="true">
           <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-            <span className="flex-1 text-sm font-semibold">Live preview</span>
-            <button
+            <span className="flex-1 text-sm font-semibold">{lang || "Code"} preview</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setFull(false)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border hover:bg-accent"
               aria-label="Close preview"
+              title="Close preview"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
           <iframe title="Full screen preview" sandbox="allow-scripts" srcDoc={srcDoc} className="flex-1 border-0 bg-white" />
         </div>
