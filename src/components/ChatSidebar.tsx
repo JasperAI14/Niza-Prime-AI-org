@@ -31,6 +31,8 @@ type Usage = {
   image_count: number;
   text_limit: number;
   image_limit: number;
+  video_edit_count?: number;
+  video_edit_limit?: number;
 } | null;
 
 type Props = {
@@ -288,6 +290,13 @@ export function ChatSidebar({ open, onClose, activeId, onSelect, onNewChat, plan
           <div className="border-t border-border px-3 py-2.5 text-xs">
             <div className="mb-1.5 font-medium text-muted-foreground">Credits</div>
             <UsageRow label="chats" used={usage.text_count} limit={usage.text_limit} />
+            {typeof usage.video_edit_limit === "number" && (
+              <UsageRow
+                label="video edits (24h)"
+                used={usage.video_edit_count ?? 0}
+                limit={usage.video_edit_limit}
+              />
+            )}
           </div>
         )}
 

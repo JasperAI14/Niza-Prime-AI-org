@@ -7,7 +7,14 @@
 //   Niza Vision 2.0 -> image generation / editing
 //   Niza Vision 2.1 -> image generation fallback
 import { NIZA_SYSTEM_PROMPT } from "@/lib/niza-knowledge";
-import { LIMITS, TEXT_RESET_MS, IMAGE_RESET_MS, type Plan } from "./limits";
+import {
+  LIMITS,
+  TEXT_RESET_MS,
+  IMAGE_RESET_MS,
+  VIDEO_EDIT_LIMIT,
+  VIDEO_RESET_MS,
+  type Plan,
+} from "./limits";
 import { detectImageRequest, detectImageEdit } from "./intent";
 import {
   buildClarification,
@@ -21,7 +28,14 @@ import {
   type SearchKind,
 } from "./router-kb";
 
-export type ProfileData = { plan: Plan; promo_used: boolean; email: string | null };
+export type ProfileData = {
+  plan: Plan;
+  promo_used: boolean;
+  email: string | null;
+  premium_tier?: string | null;
+  plan_status?: string | null;
+  plan_expires_at?: string | null;
+};
 
 export type UsageData = {
   text_count: number;
@@ -30,6 +44,9 @@ export type UsageData = {
   image_window_start: string;
   text_limit: number;
   image_limit: number;
+  video_edit_count: number;
+  video_edit_window_start: string;
+  video_edit_limit: number;
 };
 
 export type ChatMsg = { role: "system" | "user" | "assistant"; content: string };
@@ -52,20 +69,20 @@ export async function adminClient() {
 export async function loadProfile(supabase: any, userId: string): Promise<ProfileData> {
   const { data } = await supabase
     .from("profiles")
-    .select("plan, promo_used, email")
+    .select("plan, promo_used, email, premium_tier, plan_status, plan_expires_at")
     .eq("id", userId)
     .maybeSingle();
   if (data) return data as ProfileData;
   const admin = await adminClient();
   await admin.from("profiles").insert({ id: userId });
-  return { plan: "free", promo_used: false, email: null };
+  return { plan: "free", promo_used: false, email: null, premium_tier: null, plan_status: "inactive", plan_expires_at: null };
 }
 
 export async function loadOrResetUsage(supabase: any, userId: string, plan: Plan): Promise<UsageData> {
   const lim = LIMITS[plan];
   const { data } = await supabase
     .from("usage")
-    .select("text_count, image_count, text_window_start, image_window_start")
+    .select("text_count, image_count, text_window_start, image_window_start, video_edit_count, video_edit_window_start")
     .eq("user_id", userId)
     .maybeSingle();
   const admin = await adminClient();
@@ -79,6 +96,9 @@ export async function loadOrResetUsage(supabase: any, userId: string, plan: Plan
       image_window_start: now,
       text_limit: lim.text,
       image_limit: lim.image,
+      video_edit_count: 0,
+      video_edit_window_start: now,
+      video_edit_limit: VIDEO_EDIT_LIMIT,
     };
   }
   const now = Date.now();
@@ -87,6 +107,8 @@ export async function loadOrResetUsage(supabase: any, userId: string, plan: Plan
   let image_count = data.image_count;
   let text_window_start = data.text_window_start;
   let image_window_start = data.image_window_start;
+  let video_edit_count = data.video_edit_count ?? 0;
+  let video_edit_window_start = data.video_edit_window_start ?? new Date().toISOString();
   if (now - new Date(data.text_window_start).getTime() >= TEXT_RESET_MS) {
     text_count = 0;
     text_window_start = new Date().toISOString();
@@ -99,6 +121,12 @@ export async function loadOrResetUsage(supabase: any, userId: string, plan: Plan
     updates.image_count = 0;
     updates.image_window_start = image_window_start;
   }
+  if (now - new Date(video_edit_window_start).getTime() >= VIDEO_RESET_MS) {
+    video_edit_count = 0;
+    video_edit_window_start = new Date().toISOString();
+    updates.video_edit_count = 0;
+    updates.video_edit_window_start = video_edit_window_start;
+  }
   if (Object.keys(updates).length > 0) {
     await (admin as any).from("usage").update(updates).eq("user_id", userId);
   }
@@ -109,16 +137,13 @@ export async function loadOrResetUsage(supabase: any, userId: string, plan: Plan
     image_window_start,
     text_limit: lim.text,
     image_limit: lim.image,
+    video_edit_count,
+    video_edit_window_start,
+    video_edit_limit: VIDEO_EDIT_LIMIT,
   };
 }
 
-const DEV_EMAILS = (process.env.ADMIN_EMAILS ?? "paschalsoromtochukwu@gmail.com")
-  .split(",")
-  .map((s) => s.trim().toLowerCase())
-  .filter(Boolean);
-
-export async function isAdminUser(supabase: any, userId: string, email: string | null): Promise<boolean> {
-  if (email && DEV_EMAILS.includes(email.toLowerCase())) return true;
+export async function isAdminUser(supabase: any, userId: string): Promise<boolean> {
   try {
     const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
     return !!data;

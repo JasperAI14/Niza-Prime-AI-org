@@ -1,7 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Plan } from "./limits";
+import {
+  hasImageEntitlement,
+  hasVideoEntitlement,
+  VIDEO_EDIT_LIMIT,
+  type Plan,
+} from "./limits";
 import {
   adminClient,
   deriveTitle,
@@ -37,7 +42,14 @@ export type DBMessage = {
 
 export type DBThread = { id: string; title: string; updated_at: string; pinned?: boolean };
 
-export type ProfileData = { plan: Plan; promo_used: boolean; email: string | null };
+export type ProfileData = {
+  plan: Plan;
+  promo_used: boolean;
+  email: string | null;
+  premium_tier?: string | null;
+  plan_status?: string | null;
+  plan_expires_at?: string | null;
+};
 
 export type UsageData = {
   text_count: number;
@@ -46,6 +58,9 @@ export type UsageData = {
   image_window_start: string;
   text_limit: number;
   image_limit: number;
+  video_edit_count: number;
+  video_edit_window_start: string;
+  video_edit_limit: number;
 };
 
 // ---------- SERVER FUNCTIONS ----------
@@ -56,7 +71,7 @@ export const getMe = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const profile = await loadProfile(supabase, userId);
     const usage = await loadOrResetUsage(supabase, userId, profile.plan);
-    const isAdmin = await isAdminUser(supabase, userId, profile.email);
+    const isAdmin = await isAdminUser(supabase, userId);
     const cleanImagesLeft =
       profile.plan === "premium" || isAdmin
         ? null
@@ -376,7 +391,7 @@ export const sendMessage = createServerFn({ method: "POST" })
 
     const profile = await loadProfile(supabase, userId);
     const usage = await loadOrResetUsage(supabase, userId, profile.plan);
-    const isAdmin = await isAdminUser(supabase, userId, profile.email);
+    const isAdmin = await isAdminUser(supabase, userId);
 
     const hasImages = !!data.images && data.images.length > 0;
     const route = await routeRequest(data.content, hasImages);
@@ -441,11 +456,12 @@ export const sendMessage = createServerFn({ method: "POST" })
       }
     } else if (route.mode === "IMAGE_GEN") {
       // Production image generation runs through the user's connected Puter account (client-side).
-      if (profile.plan !== "premium" && !isAdmin) {
+      if (!hasImageEntitlement(profile, isAdmin)) {
         assistantContent =
           "Image generation is part of **Niza Premium**. Upgrade to unlock it, then connect your Puter account to start creating images.";
       } else {
-        const { data: ph } = await supabase
+        const adm = await adminClient();
+        const { data: ph } = await adm
           .from("messages")
           .insert({
             thread_id: data.threadId,
@@ -504,7 +520,7 @@ export const sendMessage = createServerFn({ method: "POST" })
         assistantContent = res.error;
       }
     } else if (route.mode === "URL_RESEARCH" && route.url) {
-      const res = await researchUrl(route.url, route.prompt);
+      const res = await researchUrl(route.url, route.prompt, undefined, userId);
       if (res.ok) {
         assistantContent = res.text;
         if (res.sources.length) {
@@ -534,7 +550,8 @@ export const sendMessage = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: inserted } = await supabase
+    const adm = await adminClient();
+    const { data: inserted } = await adm
       .from("messages")
       .insert({
         thread_id: data.threadId,
@@ -573,11 +590,11 @@ export const regenerateImage = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: asst } = await supabase
       .from("messages")
-      .select("id, thread_id, created_at, image_url, media_prompt")
+      .select("id, thread_id, role, created_at, image_url, media_prompt")
       .eq("id", data.messageId)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!asst) throw new Error("Message not found");
+    if (!asst || asst.role !== "assistant") throw new Error("Message not found");
     const { data: prev } = await supabase
       .from("messages")
       .select("content")
@@ -593,7 +610,7 @@ export const regenerateImage = createServerFn({ method: "POST" })
 
     const profile = await loadProfile(supabase, userId);
     const usage = await loadOrResetUsage(supabase, userId, profile.plan);
-    const isAdmin = await isAdminUser(supabase, userId, profile.email);
+    const isAdmin = await isAdminUser(supabase, userId);
     if (!isAdmin && usage.image_count >= usage.image_limit) {
       return { ok: false, kind: "limit" as const, message: "Image limit reached." };
     }
@@ -609,12 +626,14 @@ export const regenerateImage = createServerFn({ method: "POST" })
       const { data: signed } = await supabase.storage
         .from("generated-images")
         .createSignedUrl(path, 60 * 60 * 6);
-      await supabase
+      const adm = await adminClient();
+      await adm
         .from("messages")
         .update({ image_url: path, content: "Here's your image:", watermarked: watermark })
-        .eq("id", data.messageId);
+        .eq("id", data.messageId)
+        .eq("user_id", userId)
+        .eq("role", "assistant");
       if (!isAdmin) {
-        const adm = await adminClient();
         await adm.from("usage").update({ image_count: usage.image_count + 1 }).eq("user_id", userId);
       }
       return {
@@ -636,16 +655,16 @@ export const regenerateText = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: asst } = await supabase
       .from("messages")
-      .select("id, thread_id, created_at, image_url")
+      .select("id, thread_id, role, created_at, image_url")
       .eq("id", data.messageId)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!asst) throw new Error("Message not found");
+    if (!asst || asst.role !== "assistant") throw new Error("Message not found");
     if (asst.image_url) return { ok: false, kind: "error" as const, message: "Use image regenerate instead." };
 
     const profile = await loadProfile(supabase, userId);
     const usage = await loadOrResetUsage(supabase, userId, profile.plan);
-    const isAdmin = await isAdminUser(supabase, userId, profile.email);
+    const isAdmin = await isAdminUser(supabase, userId);
     if (!isAdmin && usage.text_count >= usage.text_limit) {
       return { ok: false, kind: "limit" as const, message: "Text limit reached." };
     }
@@ -661,9 +680,14 @@ export const regenerateText = createServerFn({ method: "POST" })
       const text = await generateText(
         (history ?? []).map((m: any) => ({ role: m.role, content: m.content })),
       );
-      await supabase.from("messages").update({ content: text }).eq("id", data.messageId);
+      const adm = await adminClient();
+      await adm
+        .from("messages")
+        .update({ content: text })
+        .eq("id", data.messageId)
+        .eq("user_id", userId)
+        .eq("role", "assistant");
       if (!isAdmin) {
-        const adm = await adminClient();
         await adm.from("usage").update({ text_count: usage.text_count + 1 }).eq("user_id", userId);
       }
       return { ok: true, kind: "message" as const, content: text };
@@ -716,11 +740,11 @@ export const completePuterImage = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: msg } = await supabase
       .from("messages")
-      .select("id, media_model")
+      .select("id, role, media_model")
       .eq("id", data.messageId)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!msg) return { ok: false as const, message: "Message not found." };
+    if (!msg || msg.role !== "assistant") return { ok: false as const, message: "Message not found." };
     const m = /^data:(image\/[a-z]+);base64,(.*)$/i.exec(data.dataUrl)!;
     const mime = m[1].toLowerCase();
     const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
@@ -728,14 +752,17 @@ export const completePuterImage = createServerFn({ method: "POST" })
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from("generated-images").upload(path, bytes, { contentType: mime });
     if (error) return { ok: false as const, message: "Could not save the image. Please retry." };
-    await supabase
+    const adm = await adminClient();
+    await adm
       .from("messages")
       .update({
         image_url: path,
         content: "Here's your image:",
         media_model: `puter:${String(msg.media_model ?? "").split(":")[1] || "1:1"}`,
       })
-      .eq("id", data.messageId);
+      .eq("id", data.messageId)
+      .eq("user_id", userId)
+      .eq("role", "assistant");
     return { ok: true as const };
   });
 
@@ -748,15 +775,132 @@ export const failPuterImage = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: msg } = await supabase
       .from("messages")
-      .select("media_model")
+      .select("role, media_model")
       .eq("id", data.messageId)
       .eq("user_id", userId)
       .maybeSingle();
+    if (!msg || msg.role !== "assistant") return { ok: false as const };
     const ratio = String(msg?.media_model ?? "").split(":")[1] ?? "1:1";
-    await supabase
+    const adm = await adminClient();
+    await adm
       .from("messages")
       .update({ content: data.reason, media_model: `puter-failed:${ratio}` })
       .eq("id", data.messageId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .eq("role", "assistant");
+    return { ok: true as const };
+  });
+
+// ---------------- Video editing entitlement & persistence ----------------
+
+export const authorizeVideoEdit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const profile = await loadProfile(supabase, userId);
+    const isAdmin = await isAdminUser(supabase, userId);
+    if (!hasVideoEntitlement(profile, isAdmin)) {
+      return {
+        ok: false as const,
+        kind: "upgrade" as const,
+        message: "Video editing requires Video Editing Premium or Total Premium.",
+      };
+    }
+    const usage = await loadOrResetUsage(supabase, userId, profile.plan);
+    if (!isAdmin && usage.video_edit_count >= VIDEO_EDIT_LIMIT) {
+      return {
+        ok: false as const,
+        kind: "limit" as const,
+        message: `You've used all ${VIDEO_EDIT_LIMIT} video edits for this 24-hour window. Your quota resets automatically.`,
+      };
+    }
+    return {
+      ok: true as const,
+      remaining: isAdmin ? VIDEO_EDIT_LIMIT : Math.max(0, VIDEO_EDIT_LIMIT - usage.video_edit_count),
+    };
+  });
+
+export const completeVideoEdit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      threadId: string;
+      instruction: string;
+      origPath: string;
+      editedPath: string | null;
+      assistantContent: string;
+    }) =>
+      z
+        .object({
+          threadId: z.string().uuid(),
+          instruction: z.string().min(1).max(4000),
+          origPath: z.string().min(1).max(500),
+          editedPath: z.string().min(1).max(500).nullable(),
+          assistantContent: z.string().min(1).max(4000),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const profile = await loadProfile(supabase, userId);
+    const isAdmin = await isAdminUser(supabase, userId);
+    if (!hasVideoEntitlement(profile, isAdmin)) {
+      return {
+        ok: false as const,
+        kind: "upgrade" as const,
+        message: "Video editing requires Video Editing Premium or Total Premium.",
+      };
+    }
+    const usage = await loadOrResetUsage(supabase, userId, profile.plan);
+    if (data.editedPath && !isAdmin && usage.video_edit_count >= VIDEO_EDIT_LIMIT) {
+      return {
+        ok: false as const,
+        kind: "limit" as const,
+        message: `You've used all ${VIDEO_EDIT_LIMIT} video edits for this 24-hour window.`,
+      };
+    }
+
+    const { data: thread } = await supabase
+      .from("threads")
+      .select("id")
+      .eq("id", data.threadId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!thread) return { ok: false as const, kind: "error" as const, message: "Chat not found." };
+
+    const prefix = `${userId}/${data.threadId}/`;
+    if (!data.origPath.startsWith(prefix) || (data.editedPath && !data.editedPath.startsWith(prefix))) {
+      return { ok: false as const, kind: "error" as const, message: "Invalid video path." };
+    }
+
+    const adm = await adminClient();
+    const { error } = await adm.from("messages").insert([
+      {
+        thread_id: data.threadId,
+        user_id: userId,
+        role: "user",
+        content: data.instruction,
+        video_url: data.origPath,
+      },
+      {
+        thread_id: data.threadId,
+        user_id: userId,
+        role: "assistant",
+        content: data.assistantContent,
+        video_url: data.editedPath,
+        created_at: new Date(Date.now() + 1000).toISOString(),
+      },
+    ]);
+    if (error) {
+      console.error("[completeVideoEdit] DB error:", error);
+      return { ok: false as const, kind: "error" as const, message: "Could not save to the conversation." };
+    }
+    await adm.from("threads").update({ updated_at: new Date().toISOString() }).eq("id", data.threadId);
+    if (data.editedPath && !isAdmin) {
+      await adm
+        .from("usage")
+        .update({ video_edit_count: usage.video_edit_count + 1 })
+        .eq("user_id", userId);
+    }
     return { ok: true as const };
   });

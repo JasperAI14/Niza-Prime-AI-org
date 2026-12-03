@@ -33,6 +33,88 @@ const ERR_TEXT = "Live search isn't available right now, so I can't provide curr
 const ERR_VIDEO = "I couldn't find live video results for that right now. Please try again shortly, or paste a YouTube link directly.";
 const ERR_IMAGE = "Real image search isn't available right now. Please try again shortly.";
 const ERR_LINK = "Reading links isn't available right now, so I couldn't analyse that page. Please try again shortly.";
+const ERR_LINK_BLOCKED = "That link can't be opened for safety reasons. Please share a public https:// website address.";
+const ERR_LINK_RATE = "You've reached the hourly link-reading limit. Please try again in a little while.";
+
+const BLOCKED_HOST_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".lan",
+  ".home",
+  ".arpa",
+  ".corp",
+  ".intranet",
+  ".localdomain",
+];
+const BLOCKED_EXACT_HOSTS = new Set([
+  "localhost",
+  "ip6-localhost",
+  "ip6-loopback",
+  "metadata.google.internal",
+  "metadata.goog",
+  "metadata",
+  "instance-data",
+]);
+
+const MAX_URL_SCRAPES_PER_HOUR = 8;
+const URL_RATE_WINDOW_MS = 60 * 60 * 1000;
+const urlScrapeHistory = new Map<string, number[]>();
+
+function checkUrlScrapeQuota(userId?: string): boolean {
+  if (!userId) return true;
+  const now = Date.now();
+  const recent = (urlScrapeHistory.get(userId) ?? []).filter((t) => now - t < URL_RATE_WINDOW_MS);
+  if (recent.length >= MAX_URL_SCRAPES_PER_HOUR) {
+    urlScrapeHistory.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  urlScrapeHistory.set(userId, recent);
+  return true;
+}
+
+/** Strictly validate that a user-supplied URL is a public HTTP(S) web page (blocks SSRF/internal hosts). */
+export function validatePublicWebUrl(raw: string): { ok: true; url: string } | { ok: false; reason: string } {
+  const trimmed = (raw ?? "").trim().replace(/[.,;!?)\]]+$/, "");
+  if (!trimmed || trimmed.length > 1024) return { ok: false, reason: "invalid_length" };
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^www\./i.test(trimmed)
+      ? `https://${trimmed}`
+      : null;
+  if (!candidate) return { ok: false, reason: "invalid_protocol" };
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, reason: "parse_error" };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { ok: false, reason: "invalid_protocol" };
+  }
+  if (parsed.username || parsed.password) return { ok: false, reason: "credentials_not_allowed" };
+  if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
+    return { ok: false, reason: "nonstandard_port" };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  if (!host || BLOCKED_EXACT_HOSTS.has(host)) return { ok: false, reason: "blocked_host" };
+  if (BLOCKED_HOST_SUFFIXES.some((suf) => host.endsWith(suf))) {
+    return { ok: false, reason: "blocked_host" };
+  }
+  // Block IPv6 literals, dotted IPv4 literals, and numeric/hex/octal IP representations.
+  if (host.includes(":") || host.startsWith("[")) return { ok: false, reason: "ip_literal_blocked" };
+  if (/^(\d+\.){1,3}\d+$/.test(host) || /^(0x[0-9a-f]+|0[0-7]+|\d+)$/i.test(host)) {
+    return { ok: false, reason: "ip_literal_blocked" };
+  }
+  const labels = host.split(".");
+  const tld = labels[labels.length - 1] ?? "";
+  if (labels.length < 2 || !/^[a-z]{2,24}$/.test(tld)) {
+    return { ok: false, reason: "invalid_domain" };
+  }
+  parsed.hash = "";
+  return { ok: true, url: parsed.toString() };
+}
 
 // ---------------------------------------------------------------- date
 
@@ -225,6 +307,11 @@ async function tiktokTrendsItems(): Promise<string[]> {
 // ---------------------------------------------------------------- link reader
 
 async function firecrawlScrape(url: string, timeoutMs = 30000): Promise<{ markdown: string; title?: string } | null> {
+  const checked = validatePublicWebUrl(url);
+  if (!checked.ok) {
+    console.warn(`[search] blocked unsafe scrape URL (${checked.reason})`);
+    return null;
+  }
   const key = process.env.FIRECRAWL_API_KEY;
   if (!key) return null;
   const gateway = key.startsWith("lovc_");
@@ -242,7 +329,7 @@ async function firecrawlScrape(url: string, timeoutMs = 30000): Promise<{ markdo
     const r = await fetch(`${base}/scrape`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: timeoutMs }),
+      body: JSON.stringify({ url: checked.url, formats: ["markdown"], onlyMainContent: true, timeout: timeoutMs }),
     });
     if (!r.ok) {
       console.error(`[search] link reader ${r.status}`);
@@ -496,8 +583,16 @@ async function trendsSearch(_query: string, dateCtx: string, _extraSystem?: stri
 }
 
 /** Read a user-provided page and answer a question about it. */
-export async function researchUrl(url: string, question: string, extraSystem?: string): Promise<SearchResult> {
-  const safeUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+export async function researchUrl(
+  url: string,
+  question: string,
+  extraSystem?: string,
+  userId?: string,
+): Promise<SearchResult> {
+  const checked = validatePublicWebUrl(url);
+  if (!checked.ok) return { ok: false, error: ERR_LINK_BLOCKED };
+  if (!checkUrlScrapeQuota(userId)) return { ok: false, error: ERR_LINK_RATE };
+  const safeUrl = checked.url;
   const page = await firecrawlScrape(safeUrl);
   if (!page) return { ok: false, error: ERR_LINK };
   const dateCtx = todayContext();

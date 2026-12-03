@@ -30,6 +30,8 @@ import {
   getPuterLink,
   completePuterImage,
   failPuterImage,
+  authorizeVideoEdit,
+  completeVideoEdit,
   type DBMessage,
 } from "@/lib/chat.functions";
 import { puterGenerateImage, puterSession, puterSignIn } from "@/lib/puter";
@@ -95,6 +97,8 @@ export function NizaApp() {
   const getPuterLinkFn = useServerFn(getPuterLink);
   const completePuterFn = useServerFn(completePuterImage);
   const failPuterFn = useServerFn(failPuterImage);
+  const authorizeVideoFn = useServerFn(authorizeVideoEdit);
+  const completeVideoFn = useServerFn(completeVideoEdit);
   const [generatingIds, setGeneratingIds] = useState<Set<string>>(new Set());
   const [puterNeeded, setPuterNeeded] = useState<{
     messageId: string;
@@ -166,9 +170,9 @@ export function NizaApp() {
   const [optimistic, setOptimistic] = useState<UIMessage[]>([]);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [listening, setListening] = useState(false);
-  const [upgradeReason, setUpgradeReason] = useState<"text" | "image" | "both" | null>(null);
+  const [upgradeReason, setUpgradeReason] = useState<"text" | "image" | "video" | "both" | null>(null);
 
-  function maybeShowUpgrade(reason: "text" | "image" | "both") {
+  function maybeShowUpgrade(reason: "text" | "image" | "video" | "both") {
     try {
       const until = Number(localStorage.getItem("nm_upgrade_dismissed_until") || "0");
       if (Date.now() < until) return;
@@ -471,10 +475,28 @@ export function NizaApp() {
   const [videoBusy, setVideoBusy] = useState(false);
   async function runVideoFlow(file: File, instruction: string) {
     setVideoBusy(true);
+    let localUrl: string | null = null;
+    try {
+      const authz = await authorizeVideoFn();
+      if (!authz.ok) {
+        if (authz.kind === "upgrade") {
+          setUpgradeReason("video");
+          toast.error(authz.message);
+        } else {
+          toast.error(authz.message);
+        }
+        setVideoBusy(false);
+        return;
+      }
+    } catch {
+      toast.error("Could not verify video editing access. Please try again.");
+      setVideoBusy(false);
+      return;
+    }
     const pendingId = "p-" + crypto.randomUUID();
     const setStatus = (s: string) =>
       setOptimistic((o) => o.map((m) => (m.id === pendingId ? { ...m, content: s } : m)));
-    const localUrl = URL.createObjectURL(file);
+    localUrl = URL.createObjectURL(file);
     setOptimistic([
       { id: "u-" + crypto.randomUUID(), role: "user", content: instruction, video_url: localUrl },
       { id: pendingId, role: "assistant", content: "Uploading your video…", pending: "video" },
@@ -512,29 +534,30 @@ export function NizaApp() {
         if (up2.error) throw new Error("Could not save the edited video.");
         assistantContent = `Done — I ${plan.summary.join(", ")}. Tap **Edit video** to keep refining it.`;
       }
-      const ins = await supabase.from("messages").insert([
-        { thread_id: tid, user_id: uid, role: "user", content: instruction, video_url: origPath },
-        {
-          thread_id: tid,
-          user_id: uid,
-          role: "assistant",
-          content: assistantContent,
-          video_url: editedPath,
-          created_at: new Date(Date.now() + 1000).toISOString(),
+      const saved = await completeVideoFn({
+        data: {
+          threadId: tid,
+          instruction,
+          origPath,
+          editedPath,
+          assistantContent,
         },
-      ]);
-      if (ins.error) throw new Error("Could not save to the conversation.");
-      await supabase.from("threads").update({ updated_at: new Date().toISOString() }).eq("id", tid);
+      });
+      if (!saved.ok) {
+        if (saved.kind === "upgrade") setUpgradeReason("video");
+        throw new Error(saved.message);
+      }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["messages", tid] }),
         qc.invalidateQueries({ queryKey: ["threads"] }),
+        qc.invalidateQueries({ queryKey: ["me"] }),
       ]);
       setOptimistic([]);
     } catch (e) {
       toast.error((e as Error).message || "Video editing failed.");
       setOptimistic([]);
     } finally {
-      URL.revokeObjectURL(localUrl);
+      if (localUrl) URL.revokeObjectURL(localUrl);
       setVideoBusy(false);
     }
   }
@@ -795,7 +818,7 @@ export function NizaApp() {
 
         <div className="border-t border-border bg-background p-3 md:p-4">
           <UpgradeInlineBanner
-            open={!!upgradeReason && plan !== "premium"}
+            open={!!upgradeReason && (plan !== "premium" || upgradeReason === "video" || upgradeReason === "image")}
             reason={upgradeReason ?? undefined}
             onClose={dismissUpgrade}
           />

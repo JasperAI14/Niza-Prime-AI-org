@@ -14,18 +14,12 @@ export type ProfileFull = {
   isAdmin: boolean;
 };
 
-const DEV_EMAILS = (process.env.ADMIN_EMAILS ?? "paschalsoromtochukwu@gmail.com")
-  .split(",")
-  .map((s) => s.trim().toLowerCase())
-  .filter(Boolean);
-
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
-async function isAdminUser(supabase: any, userId: string, email: string | null) {
-  if (email && DEV_EMAILS.includes(email.toLowerCase())) return true;
+async function isAdminUser(supabase: any, userId: string) {
   try {
     const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
     return !!data;
@@ -36,8 +30,7 @@ async function isAdminUser(supabase: any, userId: string, email: string | null) 
 
 async function requireAdmin(context: any) {
   const { supabase, userId } = context;
-  const { data: p } = await supabase.from("profiles").select("email").eq("id", userId).maybeSingle();
-  const ok = await isAdminUser(supabase, userId, p?.email ?? null);
+  const ok = await isAdminUser(supabase, userId);
   if (!ok) throw new Error("not_allowed");
   return { supabase, userId };
 }
@@ -65,7 +58,7 @@ export const getProfile = createServerFn({ method: "GET" })
       .eq("id", userId)
       .maybeSingle();
     const db = await admin();
-    const isAdmin = await isAdminUser(supabase, userId, data?.email ?? null);
+    const isAdmin = await isAdminUser(supabase, userId);
     return {
       id: userId,
       email: data?.email ?? null,
@@ -233,10 +226,6 @@ async function notifyAdmins(db: any, title: string, body: string) {
   try {
     const { data } = await db.from("user_roles").select("user_id").eq("role", "admin");
     const ids: string[] = (data ?? []).map((r: any) => r.user_id);
-    for (const email of DEV_EMAILS) {
-      const { data: p } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
-      if (p?.id && !ids.includes(p.id)) ids.push(p.id);
-    }
     if (!ids.length) return;
     await db
       .from("notifications")

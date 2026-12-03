@@ -7,14 +7,14 @@ import { PLANS, PLAN_ORDER, formatNaira, type PlanTier } from "@/lib/plans";
 
 type Props = {
   open: boolean;
-  reason?: "text" | "image" | "both";
+  reason?: "text" | "image" | "video" | "both";
   onClose: () => void;
 };
 
 export function UpgradeInlineBanner({ open, reason, onClose }: Props) {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<"intro" | "plans" | "review">("intro");
-  const [tier, setTier] = useState<PlanTier>("total");
+  const [tier, setTier] = useState<PlanTier>(reason === "video" ? "video" : "total");
   const initFn = useServerFn(initializePremiumCheckout);
 
   if (!open) return null;
@@ -22,9 +22,11 @@ export function UpgradeInlineBanner({ open, reason, onClose }: Props) {
   const label =
     reason === "image"
       ? "You've reached today's image limit."
-      : reason === "text"
-        ? "You've reached today's message limit."
-        : "You've reached today's free limit.";
+      : reason === "video"
+        ? "Video editing is included in Video Editing Premium and Total Premium."
+        : reason === "text"
+          ? "You've reached today's message limit."
+          : "You've reached today's free limit.";
 
   async function upgrade() {
     setLoading(true);

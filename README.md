@@ -248,9 +248,8 @@ Storage can use:
 
 Required environment variables:
 
-- GROK_API_KEY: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
-
-- STABILITY_API_KEY:sk-57FXCFLqceADXYCj64ZHDPG6NXuETqDS6W0O1LJz1jN1YByU
+- GROK_API_KEY=<your_grok_api_key>
+- STABILITY_API_KEY=<your_stability_api_key>
 
 
 

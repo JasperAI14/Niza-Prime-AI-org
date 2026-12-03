@@ -5,6 +5,33 @@ import { PLANS, isPlanTier, type PlanTier } from "./plans";
 
 const PAYSTACK_BASE = "https://api.paystack.co";
 
+const BASE_ALLOWED_CALLBACK_ORIGINS = [
+  "https://niza-ai-app.lovable.app",
+  "https://id-preview--4efc0171-0468-4a14-9bd5-92030e5b5d2f.lovable.app",
+  "http://localhost:8080",
+];
+
+const ALLOWED_CALLBACK_PATHS = new Set(["/upgrade/callback", "/plans", "/chat"]);
+
+export function resolveTrustedCallbackUrl(rawUrl: string): string | null {
+  try {
+    const envOrigin = typeof process !== "undefined" ? process.env["APP_ORIGIN"] : undefined;
+    const allowed = new Set(
+      [...BASE_ALLOWED_CALLBACK_ORIGINS, ...(envOrigin ? [envOrigin] : [])].map((o) =>
+        o.replace(/\/+$/, ""),
+      ),
+    );
+    const parsed = new URL(rawUrl);
+    if (parsed.username || parsed.password) return null;
+    if (parsed.protocol !== "https:" && parsed.origin !== "http://localhost:8080") return null;
+    if (!allowed.has(parsed.origin)) return null;
+    if (!ALLOWED_CALLBACK_PATHS.has(parsed.pathname)) return null;
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- shared helpers ----------
 function getSecretKey(): string | null {
   return process.env.PAYSTACK_SECRET_KEY || null;
@@ -165,6 +192,10 @@ export const initializePremiumCheckout = createServerFn({ method: "POST" })
     if (!getSecretKey()) {
       return { ok: false as const, message: "Payments are not yet configured. Please contact support." };
     }
+    const trustedCallbackUrl = resolveTrustedCallbackUrl(data.callbackUrl);
+    if (!trustedCallbackUrl) {
+      return { ok: false as const, message: "Invalid checkout return address." };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: profile }, { data: settings }] = await Promise.all([
       supabaseAdmin.from("profiles").select("email").eq("id", context.userId).maybeSingle(),
@@ -176,7 +207,7 @@ export const initializePremiumCheckout = createServerFn({ method: "POST" })
     // Amount is always decided on the server from the selected plan.
     const body: Record<string, unknown> = {
       email: profile.email,
-      callback_url: data.callbackUrl,
+      callback_url: trustedCallbackUrl,
       amount: plan.amountKobo,
       currency: "NGN",
       metadata: { user_id: context.userId, purpose: "premium_subscription", tier: data.tier },
