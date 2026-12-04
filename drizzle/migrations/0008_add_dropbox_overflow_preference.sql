@@ -1,0 +1,2 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS dropbox_enabled boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.profiles.dropbox_enabled IS 'Per-user opt-in to app-managed Dropbox overflow storage; files are partitioned by user account.';

@@ -494,6 +494,7 @@ export type Database = {
           created_at: string
           discovery_source: string | null
           display_name: string | null
+          dropbox_enabled: boolean
           email: string | null
           id: string
           language: string
@@ -517,6 +518,7 @@ export type Database = {
           created_at?: string
           discovery_source?: string | null
           display_name?: string | null
+          dropbox_enabled?: boolean
           email?: string | null
           id: string
           language?: string
@@ -539,6 +541,7 @@ export type Database = {
           created_at?: string
           discovery_source?: string | null
           display_name?: string | null
+          dropbox_enabled?: boolean
           email?: string | null
           id?: string
           language?: string
