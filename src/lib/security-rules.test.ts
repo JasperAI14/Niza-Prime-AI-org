@@ -35,6 +35,14 @@ describe("Video and image entitlements", () => {
     assert.equal(hasImageEntitlement({ plan: "premium", premium_tier: "total", plan_expires_at: future }, false), true);
     assert.equal(hasImageEntitlement({ plan: "free" }, true), true);
   });
+
+  it("denies image generation after an image plan expires", () => {
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    assert.equal(
+      hasImageEntitlement({ plan: "premium", premium_tier: "images", plan_expires_at: past }, false),
+      false,
+    );
+  });
 });
 
 describe("Paystack callback URL trust", () => {

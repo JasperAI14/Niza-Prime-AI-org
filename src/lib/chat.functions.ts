@@ -609,8 +609,15 @@ export const regenerateImage = createServerFn({ method: "POST" })
     if (!prompt) throw new Error("No prompt found");
 
     const profile = await loadProfile(supabase, userId);
-    const usage = await loadOrResetUsage(supabase, userId, profile.plan);
     const isAdmin = await isAdminUser(supabase, userId);
+    if (!hasImageEntitlement(profile, isAdmin)) {
+      return {
+        ok: false as const,
+        kind: "upgrade" as const,
+        message: "Image generation is part of Niza Premium. Upgrade to unlock it.",
+      };
+    }
+    const usage = await loadOrResetUsage(supabase, userId, profile.plan);
     if (!isAdmin && usage.image_count >= usage.image_limit) {
       return { ok: false, kind: "limit" as const, message: "Image limit reached." };
     }
@@ -745,6 +752,18 @@ export const completePuterImage = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!msg || msg.role !== "assistant") return { ok: false as const, message: "Message not found." };
+    const profile = await loadProfile(supabase, userId);
+    const isAdmin = await isAdminUser(supabase, userId);
+    if (!hasImageEntitlement(profile, isAdmin)) {
+      return {
+        ok: false as const,
+        message: "Image generation is part of Niza Premium. Upgrade to unlock it.",
+      };
+    }
+    const mediaModel = String(msg.media_model ?? "");
+    if (!mediaModel.startsWith("puter-pending:") && !mediaModel.startsWith("puter-failed:")) {
+      return { ok: false as const, message: "This image request can no longer be completed." };
+    }
     const m = /^data:(image\/[a-z]+);base64,(.*)$/i.exec(data.dataUrl)!;
     const mime = m[1].toLowerCase();
     const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
