@@ -214,6 +214,25 @@ export type Database = {
         }
         Relationships: []
       }
+      link_read_events: {
+        Row: {
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       message_feedback: {
         Row: {
           created_at: string
@@ -884,6 +903,10 @@ export type Database = {
           reset_at: string
           used: number
         }[]
+      }
+      consume_link_read_quota: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       has_role: {
         Args: {
